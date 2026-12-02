@@ -144,6 +144,40 @@ def validate_audit(path: Path) -> str:
 
 # ---------- report pieces ----------
 
+# Checks hidden from the report while they have no data, because only the owner can supply it (or, for A7,
+# the kit can't check it yet). D1/D3 (transcripts) and F1 (upload rhythm) stay visible: anyone can help there.
+HIDE_WHEN_NO_DATA = {"A7", "A8", "A9", "B2", "C3", "D2", "F2"}
+OWNER_ITEMS = [  # (checks it unlocks, plain wording)
+    ({"A8", "A9", "F1", "F2"},
+     "<b>A few answers.</b> Do you send your videos to possible clients (messages, email, LinkedIn)? "
+     "How do you know which videos bring enquiries? How many hours a week can you spend on the channel? "
+     "Do you prefer being on camera, voiceover or screen recording?"),
+    ({"B2", "C3", "D2"},
+     "<b>Three numbers from YouTube Studio</b> (only the owner can sign in to see them): where views come from, "
+     "how often people click a video after seeing its thumbnail, and where viewers stop watching."),
+]
+
+
+def owner_box(all_af: dict, hidden: set) -> str:
+    """The 'owner information' card at the end of the Growth tab."""
+    ned = {i for i, c in all_af.items() if c.get("verdict") == "Not enough data"}
+    items = [text for ids, text in OWNER_ITEMS if ids & ned]
+    extra = []
+    if {"D1", "D3"} & ned:
+        extra.append("<b>Anyone can add:</b> transcripts of a few long videos (open the video on YouTube, "
+                     "then <i>…more → Show transcript</i>, and paste it into the chat). This checks how videos open and end.")
+    if "A7" in hidden:
+        extra.append("Not checked in this kit version: whether buyers search YouTube for this topic.")
+    if not items and not extra:
+        return ""
+    lis = "".join(f"<li>{t}</li>" for t in items)
+    body = (f"""<p>Some checks need information only the channel owner has, so they're left out of this report.
+If you own this channel, or the owner shares this with you, type <b>add owner info</b> in the Claude chat.
+Claude asks for each item, says where to find it, and runs the audit again.</p><ul>{lis}</ul>""" if items else "")
+    body += "".join(f'<p class="small">{t}</p>' for t in extra)
+    title = "Are you the owner, or can you ask them?" if items else "More you can add"
+    return f'<section><div class="card unlock"><h2>{title}</h2><div class="muted">{body}</div></div></section>'
+
 def check_rows(checks: list) -> str:
     out = []
     for c in checks:
@@ -192,7 +226,11 @@ def build(folder: Path) -> Path:
         False: statistics.median([v["views"] for v in longs]) if longs else 0,
         True: statistics.median([v["views"] for v in shorts]) if shorts else 0,
     }
-    sections = {k: s for k, s in audit["sections"].items() if k in "ABCDEF"}
+    # Checks only the owner can unlock are hidden while they lack data; the owner box lists them instead.
+    all_af = {c["id"]: c for k, s in audit["sections"].items() if k in "ABCDEF" for c in s["checks"]}
+    hidden = {i for i in HIDE_WHEN_NO_DATA if all_af.get(i, {}).get("verdict") == "Not enough data"}
+    sections = {k: {**s, "checks": [c for c in s["checks"] if c["id"] not in hidden]}
+                for k, s in audit["sections"].items() if k in "ABCDEF"}
     af_checks = [c for s in sections.values() for c in s["checks"]]
     passed = sum(c["verdict"] == "Pass" for c in af_checks)
     head, clients, money, growth = [], [], [], []
@@ -238,7 +276,7 @@ def build(folder: Path) -> Path:
   <div class="card tile"><div class="k">Subscribers</div><div class="v">{fmt_int(subs)}</div><div class="s">public count</div></div>
   <div class="card tile"><div class="k">Videos checked</div><div class="v">{len(videos)}</div><div class="s">{len(longs)} long · {len(shorts)} Shorts</div></div>
   <div class="card tile"><div class="k">Typical long video</div><div class="v">{fmt_int(round(med[False]))}</div><div class="s">median views</div></div>
-  <div class="card tile"><div class="k">Checks passed</div><div class="v">{passed} / {len(af_checks)}</div><div class="s">{len(audit.get('not_enough_data', []))} need more data</div></div>
+  <div class="card tile"><div class="k">Checks passed</div><div class="v">{passed} / {len(af_checks)}</div><div class="s">{sum(c['verdict'] == 'Not enough data' for c in af_checks)} need more data</div></div>
 </div>""")
     fixes = "".join(f"""
   <div class="card fix">
@@ -340,10 +378,7 @@ def build(folder: Path) -> Path:
 <thead><tr><th></th><th>Video</th><th>Type</th><th>Views</th><th class="num">Views / day</th></tr></thead>
 <tbody>{''.join(vrows)}</tbody></table></div>
 </section>""")
-    if audit.get("unlock_notes"):
-        growth.append(f"""
-<section><div class="card unlock"><h2>Unlock {len(audit.get('not_enough_data', []))} more checks</h2>
-<p class="muted" style="margin:0">{e(audit['unlock_notes'])}</p></div></section>""")
+    growth.append(owner_box(all_af, hidden))
 
     # ----- assemble
     tabs = [("clients", "Clients", clients), ("monetization", "Monetization", money), ("growth", "Growth", growth)]

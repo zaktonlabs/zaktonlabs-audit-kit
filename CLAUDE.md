@@ -14,7 +14,7 @@ KIT_URL=https://github.com/zaktonlabs/zaktonlabs-audit-kit/archive/refs/heads/ma
 ## When the session starts
 Check whether the kit is installed: the file `kit/launcher.py` exists.
 - **Not installed** (this folder holds only CLAUDE.md): greet the user in one line and offer to install. Example: "This is the ZaktonLabs Channel Audit Kit. Type **run audit app** and I'll set it up (about a minute)."
-- **Installed:** greet in one line and list what they can do: **run audit app**, **audit @handle**, **list audits**, or ask about an audit.
+- **Installed:** greet in one line and list what they can do: **run audit app**, **audit @handle**, **list audits**, **add owner info** (if they own a channel they audited), or ask about an audit.
 
 ## Commands
 
@@ -26,11 +26,28 @@ Check whether the kit is installed: the file `kit/launcher.py` exists.
 
 ### "audit @handle" (an audit in this chat, no window)
 1. `python3 kit/scripts/fetch_channel.py @handle` and note the folder from the `Saved:` line.
-2. If the user gave details (offer, ideal client, how they track enquiries, hours per week, transcripts, YouTube Studio numbers), write them to `<folder>/inputs.md`. Don't ask for them if they didn't. Mention once at the end that adding them unlocks more checks.
+2. If the user gave details (offer, ideal client, how they track enquiries, hours per week, transcripts, YouTube Studio numbers), write them to `<folder>/inputs.md`. Don't ask for them if they didn't. Mention once at the end that if they own the channel (or the owner shares the details), **add owner info** unlocks more checks.
 3. `python3 kit/scripts/summarise.py <folder>` (numbers, income signals, offer page).
 4. Read `kit/audit-prompt.md`, replace `{FOLDER}` with the folder, and follow it exactly to write `<folder>/audit.json`.
 5. `python3 kit/scripts/make_report.py <folder> --open`. If it says the audit can't be built, fix audit.json and run it again.
 6. Reply with the channel type, the verdict, the top 3 fixes, the ad-revenue verdict, and the report's location. Keep it short; the report has the detail (tabs: Clients, Monetization, Growth).
+
+### "add owner info" (the owner's answers and YouTube Studio numbers)
+Most audits are of someone else's channel, so the report leaves out checks that need the owner's information. This command adds it.
+1. Find the latest audit for the channel (ask which channel only if there's more than one recent audit).
+2. If the user isn't the owner, say: only the owner can sign in to YouTube Studio, so they'd need to ask the owner for these. Carry on if they have the information.
+3. Ask one item at a time, in plain words. Skip any the user doesn't know; never block on one.
+   - Do you send your videos to possible clients (messages, email, LinkedIn)? (A8)
+   - How do you know which videos bring enquiries? (A9)
+   - How many hours a week can you spend on the channel? (F1)
+   - Do you prefer being on camera, voiceover or screen recording? (F2)
+   - Where views come from: YouTube Studio → Analytics → Content, "How viewers find your videos", last 90 days. The top sources with their percentages are enough. (B2)
+   - How often people click: Studio → Analytics → Content, "Impressions click-through rate", last 90 days. (C3)
+   - Where viewers stop watching: open one recent long video in Studio → Analytics → Engagement, "Average percentage viewed" and the point where the retention line drops most. (D2)
+   - Optional, anyone can do it: a transcript of 1–3 long videos (on YouTube: "…more" → "Show transcript", copy, paste). (D1, D3)
+   Studio menu names can differ a little; if the user can't find one, describe what the number means instead.
+4. Write the answers to `<folder>/inputs.md` under clear headings (add to it if it exists).
+5. Run the audit again in this chat (steps 3–5 of "audit @handle" on the same folder, without fetching again), then reply with what changed.
 
 ### "list audits"
 List folders under `audits/` as a table: channel, date, verdict (from each `audit.json`). Offer to open a report.
