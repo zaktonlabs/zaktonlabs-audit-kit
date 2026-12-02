@@ -193,7 +193,7 @@ def check_rows(checks: list) -> str:
 
 def section_block(key: str, sec: dict) -> str:
     return f"""
-<details class="card sec" open>
+<details class="card sec" id="sec-{e(key)}" open>
   <summary><span>{e(key)} · {e(sec['name'])}</span><span class="small muted">{len(sec['checks'])} checks <span class="chev">›</span></span></summary>
   {check_rows(sec['checks'])}
 </details>"""
@@ -343,13 +343,18 @@ def build(folder: Path) -> Path:
     for key, sec in sections.items():
         counts = {k: sum(c["verdict"] == k for c in sec["checks"]) for k in VERDICT_STYLE}
         cells = "".join(f'<td class="num{" zero" if counts[k] == 0 else ""}">{counts[k]}</td>' for k in VERDICT_STYLE)
-        rows.append(f'<tr><td class="sec"><span>{e(key)}</span>{e(sec["name"])}</td>{cells}</tr>')
+        name = f'<span>{e(key)}</span>{e(sec["name"])}'
+        if key == "A":
+            name = f'<a class="jump" href="#sec-A">{name}<span class="go">on the Clients tab →</span></a>'
+        rows.append(f'<tr><td class="sec">{name}</td>{cells}</tr>')
     heads = "".join(f"<th>{badge(k)}</th>" for k in VERDICT_STYLE)
     growth.append(f"""
 <section><h2>Scorecard</h2>
 <div class="card scroll"><table class="score"><thead><tr><th>Section</th>{heads}</tr></thead><tbody>{''.join(rows)}</tbody></table></div>
 </section>""")
-    growth.append('<section><h2>Every growth check, with evidence</h2>' +
+    a_link = (f'<a class="card jump" href="#sec-A"><span>A · Client potential</span>'
+              f'<span class="go">{len(sections["A"]["checks"])} checks, on the Clients tab →</span></a>') if "A" in sections else ""
+    growth.append('<section><h2>Every growth check, with evidence</h2>' + a_link +
                   "".join(section_block(k, s) for k, s in sections.items() if k != "A") + "</section>")
     vmax = max([v["views"] for v in videos] or [1]) or 1
     vrows = []
