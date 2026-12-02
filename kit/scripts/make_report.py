@@ -234,8 +234,11 @@ def build(folder: Path) -> Path:
     hidden = {i for i in HIDE_WHEN_NO_DATA if all_af.get(i, {}).get("verdict") == "Not enough data"}
     sections = {k: {**s, "checks": [c for c in s["checks"] if c["id"] not in hidden]}
                 for k, s in audit["sections"].items() if k in "ABCDEF"}
+    sections = {k: s for k, s in sections.items() if s["checks"]}  # e.g. F disappears until the owner adds info
     af_checks = [c for s in sections.values() for c in s["checks"]]
     passed = sum(c["verdict"] == "Pass" for c in af_checks)
+    ned_left = sum(c["verdict"] == "Not enough data" for c in af_checks)  # rare now: e.g. a private trailer
+    cols = [k for k in VERDICT_STYLE if k != "Not enough data" or ned_left]
     head, clients, money, growth = [], [], [], []
 
     # ----- header (above the tabs)
@@ -279,7 +282,7 @@ def build(folder: Path) -> Path:
   <div class="card tile"><div class="k">Subscribers</div><div class="v">{fmt_int(subs)}</div><div class="s">public count</div></div>
   <div class="card tile"><div class="k">Videos checked</div><div class="v">{len(videos)}</div><div class="s">{len(longs)} long · {len(shorts)} Shorts</div></div>
   <div class="card tile"><div class="k">Typical long video</div><div class="v">{fmt_int(round(med[False]))}</div><div class="s">median views</div></div>
-  <div class="card tile"><div class="k">Checks passed</div><div class="v">{passed} / {len(af_checks)}</div><div class="s">{sum(c['verdict'] == 'Not enough data' for c in af_checks)} need more data</div></div>
+  <div class="card tile"><div class="k">Checks passed</div><div class="v">{passed} / {len(af_checks)}</div><div class="s">{f"{ned_left} need more data" if ned_left else "checks public data can answer"}</div></div>
 </div>""")
     fixes = "".join(f"""
   <div class="card fix">
@@ -344,10 +347,10 @@ def build(folder: Path) -> Path:
     # ----- Growth tab
     rows = []
     for key, sec in sections.items():
-        counts = {k: sum(c["verdict"] == k for c in sec["checks"]) for k in VERDICT_STYLE}
-        cells = "".join(f'<td class="num{" zero" if counts[k] == 0 else ""}">{counts[k]}</td>' for k in VERDICT_STYLE)
+        counts = {k: sum(c["verdict"] == k for c in sec["checks"]) for k in cols}
+        cells = "".join(f'<td class="num{" zero" if counts[k] == 0 else ""}">{counts[k]}</td>' for k in cols)
         rows.append(f'<tr><td class="sec"><span>{e(key)}</span>{e(sec["name"])}</td>{cells}</tr>')
-    heads = "".join(f"<th>{badge(k)}</th>" for k in VERDICT_STYLE)
+    heads = "".join(f"<th>{badge(k)}</th>" for k in cols)
     growth.append(f"""
 <section><h2>Scorecard</h2>
 <div class="card scroll"><table class="score"><thead><tr><th>Section</th>{heads}</tr></thead><tbody>{''.join(rows)}</tbody></table></div>
