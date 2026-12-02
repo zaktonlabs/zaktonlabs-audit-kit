@@ -128,6 +128,7 @@ Where a check needs optional data that isn't supplied, the verdict is **Not enou
 - The API doesn't return channel header links; check About text and descriptions for URLs. Note this limit.
 
 **E4 Trailer or featured video.** Pass: a trailer is set and it's a client-winning video. Weak: set but off-offer. Fail: none set.
+- Judge it from `raw.json` → channel.trailer (title, description, length, views, date) and `images/trailer.jpg`. Does it say who the channel is for and point to the offer? Not enough data only if a trailer is set but its details couldn't be fetched (for example, it's private).
 
 ## F. Sustainability
 

@@ -176,6 +176,9 @@ def download_images(raw: dict, out_dir: Path, max_thumbs: int = 12) -> int:
     longs = [v for v in raw["videos"] if not v["likely_short"] and v.get("thumbnail_url")]
     for v in longs[:max_thumbs]:
         saved += download(v["thumbnail_url"], img_dir / f"thumb_{v['id']}.jpg")
+    trailer = raw["channel"].get("trailer") or {}
+    if trailer.get("thumbnail_url"):
+        saved += download(trailer["thumbnail_url"], img_dir / "trailer.jpg")
     return saved
 
 
@@ -218,6 +221,11 @@ def main() -> None:
         },
         "videos": videos,
     }
+    # E4: the trailer is often older than the fetched uploads, so fetch its details on its own (1 quota unit).
+    tid = raw["channel"]["trailer_video_id"]
+    if tid:
+        found = next((v for v in videos if v["id"] == tid), None) or (fetch_videos(key, [tid]) or [None])[0]
+        raw["channel"]["trailer"] = found
 
     out_dir = KIT_ROOT / "audits" / handle.lower() / date.today().isoformat()
     out_dir.mkdir(parents=True, exist_ok=True)

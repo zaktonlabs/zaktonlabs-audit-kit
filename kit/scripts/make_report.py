@@ -144,28 +144,31 @@ def validate_audit(path: Path) -> str:
 
 # ---------- report pieces ----------
 
-# Checks hidden from the report while they have no data, because only the owner can supply it (or, for A7,
-# the kit can't check it yet). D1/D3 (transcripts) and F1 (upload rhythm) stay visible: anyone can help there.
-HIDE_WHEN_NO_DATA = {"A7", "A8", "A9", "B2", "C3", "D2", "F2"}
+# Checks hidden from the report while they have no data, because public data can't fill them (or, for A7,
+# the kit can't check it yet). The owner box at the end of the Growth tab says what would.
+HIDE_WHEN_NO_DATA = {"A7", "A8", "A9", "B2", "C3", "D1", "D2", "F1", "F2"}
 OWNER_ITEMS = [  # (checks it unlocks, plain wording)
     ({"A8", "A9", "F1", "F2"},
      "<b>A few answers.</b> Do you send your videos to possible clients (messages, email, LinkedIn)? "
-     "How do you know which videos bring enquiries? How many hours a week can you spend on the channel? "
+     "How do you know which videos bring enquiries? How many hours a week can you spend on the channel?{rhythm} "
      "Do you prefer being on camera, voiceover or screen recording?"),
     ({"B2", "C3", "D2"},
      "<b>Three numbers from YouTube Studio</b> (only the owner can sign in to see them): where views come from, "
      "how often people click a video after seeing its thumbnail, and where viewers stop watching."),
+    ({"D1"},
+     "<b>Transcripts of 1–3 long videos</b>, to check whether each video says what the viewer gets in its first "
+     "15 seconds. YouTube only gives transcripts to the owner, so the kit can't fetch them. The owner can download "
+     "them in YouTube Studio, or anyone can copy one from the video page (<i>…more → Show transcript</i>)."),
 ]
 
 
-def owner_box(all_af: dict, hidden: set) -> str:
+def owner_box(all_af: dict, hidden: set, summary: dict) -> str:
     """The 'owner information' card at the end of the Growth tab."""
-    ned = {i for i, c in all_af.items() if c.get("verdict") == "Not enough data"}
-    items = [text for ids, text in OWNER_ITEMS if ids & ned]
+    weeks = summary.get("uploads_per_week_last_8") or []
+    rhythm = (f" (This channel posts about {round(sum(weeks) / len(weeks))} videos a week now; the hours show "
+              "whether that pace can last.)") if weeks else ""
+    items = [text.replace("{rhythm}", rhythm) for ids, text in OWNER_ITEMS if ids & hidden]
     extra = []
-    if {"D1", "D3"} & ned:
-        extra.append("<b>Anyone can add:</b> transcripts of a few long videos (open the video on YouTube, "
-                     "then <i>…more → Show transcript</i>, and paste it into the chat). This checks how videos open and end.")
     if "A7" in hidden:
         extra.append("Not checked in this kit version: whether buyers search YouTube for this topic.")
     if not items and not extra:
@@ -343,10 +346,7 @@ def build(folder: Path) -> Path:
     for key, sec in sections.items():
         counts = {k: sum(c["verdict"] == k for c in sec["checks"]) for k in VERDICT_STYLE}
         cells = "".join(f'<td class="num{" zero" if counts[k] == 0 else ""}">{counts[k]}</td>' for k in VERDICT_STYLE)
-        name = f'<span>{e(key)}</span>{e(sec["name"])}'
-        if key == "A":
-            name = f'<a class="jump" href="#sec-A">{name}<span class="go">on the Clients tab →</span></a>'
-        rows.append(f'<tr><td class="sec">{name}</td>{cells}</tr>')
+        rows.append(f'<tr><td class="sec"><span>{e(key)}</span>{e(sec["name"])}</td>{cells}</tr>')
     heads = "".join(f"<th>{badge(k)}</th>" for k in VERDICT_STYLE)
     growth.append(f"""
 <section><h2>Scorecard</h2>
@@ -383,7 +383,7 @@ def build(folder: Path) -> Path:
 <thead><tr><th></th><th>Video</th><th>Type</th><th>Views</th><th class="num">Views / day</th></tr></thead>
 <tbody>{''.join(vrows)}</tbody></table></div>
 </section>""")
-    growth.append(owner_box(all_af, hidden))
+    growth.append(owner_box(all_af, hidden, summary))
 
     # ----- assemble
     tabs = [("clients", "Clients", clients), ("monetization", "Monetization", money), ("growth", "Growth", growth)]

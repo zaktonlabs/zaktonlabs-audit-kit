@@ -7,7 +7,7 @@ Audit folder: {FOLDER}
 3. Read `{FOLDER}/raw.json` for exact quotes (titles, About text, descriptions).
 4. If `{FOLDER}/offer_page.json` exists, read it. Member counts, prices and named clients there count as proof of paying customers. A free community is not a paid offer, but its member count shows reach.
 5. If `{FOLDER}/inputs.md` exists, read it: the owner's answers, transcripts or YouTube Studio numbers.
-6. Look at the images in `{FOLDER}/images/`: `banner.jpg` for E1, the `thumb_<videoId>.jpg` files for C2. If an image is missing, that check is Not enough data.
+6. Look at the images in `{FOLDER}/images/`: `banner.jpg` for E1, the `thumb_<videoId>.jpg` files for C2, `trailer.jpg` for E4. If an image is missing, that check is Not enough data.
 7. Monetization signals in summary.json are found by simple text matching. Check each example in context before using it: a word in a story ("brand deal" in a video about email) is not a sponsorship.
 8. Write `{FOLDER}/audit.json`, and nothing else. Do not create or edit any other file.
 
