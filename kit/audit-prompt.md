@@ -15,7 +15,7 @@ audit.json must be valid JSON with exactly this shape:
 
 ```json
 {
-  "kit_version": "0.2",
+  "kit_version": "0.3",
   "channel": {"handle": "@x", "name": "...", "subscribers": 0, "videos_fetched": 0, "long_videos": 0, "shorts": 0},
   "audit_date": "YYYY-MM-DD",
   "data_used": {"public": true, "offer_page": false, "answers": false, "transcripts": false, "studio": false},

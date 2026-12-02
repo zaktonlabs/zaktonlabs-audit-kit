@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
-"""Check that this computer is ready to run the audit window.
+"""Check that this computer is ready to run audits.
 
 Usage:
     python3 kit/scripts/check_setup.py
 
-Prints one line per check (OK / MISSING) with what to do, and exits 0 only if the
-window can run. The YouTube key is reported but not required: the window asks for it.
-Never prints the key itself.
+Prints one line per check (OK / MISSING) with what to do, then READY or NOT READY.
+Never prints the YouTube key itself.
 """
 
-import glob
 import json
-import os
 import platform
 import shutil
 import subprocess
@@ -21,30 +18,14 @@ from pathlib import Path
 KIT_ROOT = Path(__file__).resolve().parents[2]
 
 
-def python_with_tk():
-    """Same search order as 'Run Audit.command'."""
-    candidates = ["/Library/Frameworks/Python.framework/Versions/Current/bin/python3"]
-    candidates += sorted(glob.glob("/Library/Frameworks/Python.framework/Versions/3.*/bin/python3"), reverse=True)
-    candidates += [shutil.which("python3") or "", "/usr/bin/python3"]
-    for py in candidates:
-        if py and os.path.exists(py):
-            try:
-                r = subprocess.run([py, "-c", "import tkinter; print(tkinter.TkVersion)"],
-                                   capture_output=True, text=True, timeout=20)
-            except (OSError, subprocess.TimeoutExpired):
-                continue
-            if r.returncode == 0:
-                return py, r.stdout.strip()
-    return None, None
-
-
 def find_claude():
     found = shutil.which("claude")
     if found:
         return found
     home = Path.home()
     for p in (home / ".local/bin/claude", home / ".claude/local/claude",
-              Path("/opt/homebrew/bin/claude"), Path("/usr/local/bin/claude")):
+              Path("/opt/homebrew/bin/claude"), Path("/usr/local/bin/claude"),
+              home / "AppData/Roaming/npm/claude.cmd"):
         if p.exists():
             return str(p)
     return None
@@ -71,17 +52,11 @@ def key_present() -> bool:
 def main() -> None:
     ready = True
     print(f"Computer: {platform.system()} {platform.mac_ver()[0] or platform.release()}")
-
-    if platform.system() != "Darwin":
-        print("MISSING  Mac: the audit window runs on Mac for now. You can still run audits in this chat.")
-        ready = False
-
-    py, tk = python_with_tk()
-    if py:
-        note = "  (old Tk 8.5: works, but Python from python.org looks better)" if tk.startswith("8.5") else ""
-        print(f"OK       Python with window support: {py} (Tk {tk}){note}")
+    v = sys.version_info
+    if v >= (3, 8):
+        print(f"OK       Python {v.major}.{v.minor}")
     else:
-        print("MISSING  Python with window support. Install Python from https://www.python.org/downloads/")
+        print(f"MISSING  Python 3.8 or newer (this is {v.major}.{v.minor}). Install it from https://www.python.org/downloads/")
         ready = False
 
     claude = find_claude()
@@ -101,7 +76,8 @@ def main() -> None:
     if key_present():
         print("OK       YouTube API key saved in .env")
     else:
-        print("LATER    YouTube API key: the audit window will ask for it the first time.")
+        print("MISSING  YouTube API key. Claude will walk you through getting one and saving it in .env.")
+        ready = False
 
     print("READY" if ready else "NOT READY")
     sys.exit(0 if ready else 1)

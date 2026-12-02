@@ -2,13 +2,12 @@
 
 A free YouTube channel audit that answers one question first: **can this channel bring in clients?**
 
-It checks 33 things (client potential first, then discovery, packaging, retention, channel setup, sustainability and how the channel makes money) and writes a designed report with three tabs: Clients, Monetization and Growth. You can read it in your browser or save it as a PDF. It runs on your own computer with Claude Code.
+It checks the things public data can answer (client potential first, then discovery, packaging and channel setup), shows how the channel makes money now and how it could earn more, and writes a designed report with three tabs: Clients, Monetization and Growth. You read it in your browser or save it as a PDF. It runs on your own computer, inside Claude Code.
 
 ## What you need
-- A Mac (Windows: audits run in the Claude Code chat; the window is Mac-only for now)
-- [Claude Code](https://docs.claude.com/en/docs/claude-code/setup), in the Claude desktop app or in Terminal
-- [Python from python.org](https://www.python.org/downloads/)
-- A free YouTube Data API key (the app walks you through it)
+- [Claude Code](https://docs.claude.com/en/docs/claude-code/setup), in the Claude desktop app or in Terminal. Mac or Windows.
+- Python 3 ([python.org](https://www.python.org/downloads/), or the one already on your Mac)
+- A free YouTube Data API key (Claude walks you through getting one)
 
 ## Start
 1. Make a new folder, for example `Channel Audit`.
@@ -16,15 +15,16 @@ It checks 33 things (client potential first, then discovery, packaging, retentio
 3. Open that folder in Claude Code (desktop app: Code tab → choose the folder).
 4. Type **run audit app**.
 
-Claude installs the kit, checks your computer, and opens the audit window. Type a channel and press **Run audit**. The report opens when it's done.
+Claude installs the kit, checks your computer and helps you get a YouTube key. Then type **audit @handle**. The report opens in your browser in about 3 minutes.
 
-Next time: open the same folder in Claude Code and type **run audit app** again, or double-click **Run Audit.command**.
+Next time: open the same folder in Claude Code and type **audit @handle**.
 
-## Other things you can type
+## What you can type
 | Type | What happens |
 |---|---|
-| `audit @handle` | Runs the audit in the chat, no window |
-| `list audits` | Shows your past audits |
+| `audit @handle` | Runs an audit and opens the report |
+| `list audits` | Opens a page listing every audit, with a link to each report |
+| `add owner info` | If you own the channel: adds your own answers and YouTube Studio numbers, then checks again |
 | `why did A4 fail?` | Explains a result from your latest audit |
 | `update the kit` | Gets the newest version, keeping your key and audits |
 

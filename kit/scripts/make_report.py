@@ -395,10 +395,12 @@ def build(folder: Path) -> Path:
                   for k, label, _ in tabs)
     panels = "".join(f'<div class="panel" role="tabpanel" id="p-{k}" aria-labelledby="t-{k}">'
                      f'<h2 class="panel-title">{label}</h2>{"".join(body)}</div>' for k, label, body in tabs)
+    vfile = KIT_ROOT / "VERSION"
+    kit_v = vfile.read_text(encoding="utf-8").strip() if vfile.exists() else str(audit.get("kit_version", ""))
     footer = f"""
 <footer>
   <span>Suggested re-audit: {e(nice_date(audit.get('reaudit_date', '')))}</span>
-  <span>ZaktonLabs Channel Audit Kit v{e(audit.get('kit_version', ''))} · Public data from YouTube Data API, fetched {e(nice_date(raw['fetched_at']))}</span>
+  <span>ZaktonLabs Channel Audit Kit v{e(kit_v)} · Public data from YouTube Data API, fetched {e(nice_date(raw['fetched_at']))}</span>
 </footer>"""
     body = "\n".join(head) + f'<div class="tabs" role="tablist" aria-label="Report sections">{bar}</div>' + panels + footer
 
