@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 kit/scripts/check_setup.py)",
+      "Bash(python3 kit/scripts/fetch_channel.py:*)",
+      "Bash(python3 kit/scripts/make_report.py:*)",
+      "Bash(open \"Run Audit.command\")",
+      "Read(audits/**)",
+      "Read(kit/**)",
+      "Write(audits/**)",
+      "Edit(audits/**)"
+    ],
+    "deny": [
+      "Read(./.env)"
+    ]
+  }
+}

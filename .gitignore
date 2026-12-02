@@ -1,0 +1,12 @@
+# Your API key stays on your computer
+.env
+
+# Your audits are yours
+audits/*
+!audits/.gitkeep
+
+# System files
+.DS_Store
+._*
+__pycache__/
+.claude/settings.local.json
