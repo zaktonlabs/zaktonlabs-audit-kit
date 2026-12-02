@@ -43,9 +43,9 @@ Run this from this folder. It downloads the kit and copies it here, keeping the 
 
 ```bash
 set -e
-KIT_URL=$(grep -m1 '^KIT_URL=' CLAUDE.md | cut -d= -f2-)
+URL=$(grep -m1 '^KIT_URL=' CLAUDE.md | cut -d= -f2-)
 TMP=$(mktemp -d)
-curl -fsSL "$KIT_URL" -o "$TMP/kit.zip"
+curl -fsSL "$URL" -o "$TMP/kit.zip"
 unzip -q "$TMP/kit.zip" -d "$TMP"
 SRC=$(find "$TMP" -mindepth 1 -maxdepth 1 -type d | head -1)
 rsync -a --exclude '.env' --exclude 'audits/*/' "$SRC"/ ./
