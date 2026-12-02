@@ -67,7 +67,8 @@ def normalise_handle(text: str) -> str:
 
 # ---------- API calls ----------
 
-def call(endpoint: str, key: str, **params) -> dict:
+def call(endpoint: str, key: str, allow_not_found: bool = False, **params) -> dict:
+    """allow_not_found: return {} on a 404 instead of stopping (e.g. a channel with no public videos)."""
     params["key"] = key
     url = API + endpoint + "?" + urllib.parse.urlencode(params)
     try:
@@ -78,6 +79,8 @@ def call(endpoint: str, key: str, **params) -> dict:
             reason = json.load(err)["error"]["errors"][0].get("reason", "")
         except Exception:
             reason = ""
+        if allow_not_found and err.code == 404:
+            return {}
         hints = {
             "quotaExceeded": "Daily API quota used up. Try again tomorrow.",
             "keyInvalid": "The API key in .env is not valid. Check it was copied fully.",
@@ -113,7 +116,8 @@ def fetch_upload_ids(key: str, playlist_id: str, max_videos: int) -> list:
                   "maxResults": min(50, max_videos - len(ids))}
         if token:
             params["pageToken"] = token
-        data = call("playlistItems", key, **params)
+        # YouTube answers 404 playlistNotFound when a channel has no public videos yet.
+        data = call("playlistItems", key, allow_not_found=True, **params)
         ids += [it["contentDetails"]["videoId"] for it in data.get("items", [])]
         token = data.get("nextPageToken")
         if not token:
