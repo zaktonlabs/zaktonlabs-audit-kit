@@ -14,6 +14,7 @@ import argparse
 import base64
 import html
 import json
+import re
 import statistics
 import sys
 import webbrowser
@@ -408,11 +409,76 @@ def build(folder: Path) -> Path:
     return out
 
 
+INDEX_CSS = """
+.list { width: 100%; border-collapse: collapse; }
+.list th, .list td { padding: 14px 16px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.list tr:last-child td { border-bottom: 0; }
+.list th { font-size: 12px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: .05em; }
+.list .ch b { display: block; }
+.list .ch span, .list .old { color: var(--text-2); font-size: 14px; }
+.vp { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-weight: 600; }
+.vp i { width: 10px; height: 10px; border-radius: 50%; background: var(--neutral); }
+.vp.yes i { background: var(--good); } .vp.setup i { background: var(--warning); }
+.vp.notyet i { background: var(--serious); } .vp.no i { background: var(--critical); }
+a.open { color: var(--accent); font-weight: 600; text-decoration: none; white-space: nowrap; }
+a.open:hover { text-decoration: underline; }
+"""
+
+
+def build_index() -> Path:
+    """audits/index.html: one page listing every audit, each linking to its report."""
+    audits_dir = KIT_ROOT / "audits"
+    rows = []
+    found = sorted(audits_dir.glob("*/*/audit.json"), key=lambda p: p.parent.parent.name)  # A–Z within a day
+    for f in sorted(found, key=lambda p: p.parent.name, reverse=True):  # newest day first
+        report = f.parent / "report.html"
+        try:
+            a = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        ch = a.get("channel", {})
+        cls, _, word = OVERALL.get(a.get("verdict", {}).get("can_bring_clients"), ("", "", "—"))
+        link = (f'<a class="open" href="{e(report.relative_to(audits_dir).as_posix())}">Open report →</a>'
+                if report.exists() else '<span class="old">No report yet</span>')
+        old = "" if is_v2(a) else ' <span class="old">(older kit: run again for all tabs)</span>'
+        rows.append(f"""<tr>
+  <td class="ch"><b>{e(ch.get('name') or ch.get('handle'))}</b><span>{e(ch.get('handle', ''))}</span></td>
+  <td style="white-space:nowrap">{e(nice_date(a.get('audit_date', f.parent.name)))}</td>
+  <td>{e(a.get('channel_type', '—'))}</td>
+  <td><span class="vp {cls}"><i aria-hidden="true"></i>{e(word)}</span>{old}</td>
+  <td>{e(a.get('g1_verdict', '—'))}</td>
+  <td>{link}</td>
+</tr>""")
+    style = re.search(r"<style>(.*?)</style>", TEMPLATE.read_text(encoding="utf-8"), re.S)
+    body = (f"""<div class="card scroll"><table class="list">
+<thead><tr><th>Channel</th><th>Audited</th><th>Type</th><th>Can it bring in clients?</th><th>Ad revenue</th><th></th></tr></thead>
+<tbody>{''.join(rows)}</tbody></table></div>""" if rows else '<div class="card unlock"><p>No audits yet. Type <b>audit @handle</b> in the Claude chat.</p></div>')
+    page = f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your channel audits</title>
+<style>{style.group(1) if style else ''}{INDEX_CSS}</style></head>
+<body><main class="wrap">
+<div class="header"><div><div class="eyebrow">ZaktonLabs Channel Audit</div><h1>Your channel audits</h1>
+<div class="muted">{len(rows)} audit{'s' if len(rows) != 1 else ''}, newest first. Click a report to read it.</div></div></div>
+<section>{body}</section>
+</main></body></html>"""
+    out = audits_dir / "index.html"
+    out.write_text(page, encoding="utf-8")
+    return out
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build report.html for one audit.")
-    parser.add_argument("folder", help="audits/<handle>/<date>")
-    parser.add_argument("--open", action="store_true", help="open the report when done")
+    parser = argparse.ArgumentParser(description="Build report.html for one audit, or the list of all audits.")
+    parser.add_argument("folder", nargs="?", help="audits/<handle>/<date>")
+    parser.add_argument("--open", action="store_true", help="open the page when done")
+    parser.add_argument("--index", action="store_true", help="only rebuild audits/index.html (the list of all audits)")
     args = parser.parse_args()
+    if args.index or not args.folder:
+        out = build_index()
+        print(f"Saved: {out.relative_to(KIT_ROOT)}")
+        if args.open:
+            webbrowser.open(out.as_uri())
+        return
     folder = Path(args.folder)
     if not folder.is_absolute():
         folder = KIT_ROOT / folder
@@ -424,6 +490,8 @@ def main() -> None:
         sys.exit(f"Can't build the report: {problem}")
     out = build(folder)
     print(f"Saved: {out.relative_to(KIT_ROOT) if out.is_relative_to(KIT_ROOT) else out}")
+    if folder.is_relative_to(KIT_ROOT / "audits"):
+        build_index()  # keep the list of all audits current
     if args.open:
         webbrowser.open(out.as_uri())
 

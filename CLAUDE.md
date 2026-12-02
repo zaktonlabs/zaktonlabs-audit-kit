@@ -30,7 +30,7 @@ Check whether the kit is installed: the file `kit/launcher.py` exists.
 3. `python3 kit/scripts/summarise.py <folder>` (numbers, income signals, offer page).
 4. Read `kit/audit-prompt.md`, replace `{FOLDER}` with the folder, and follow it exactly to write `<folder>/audit.json`.
 5. `python3 kit/scripts/make_report.py <folder> --open`. If it says the audit can't be built, fix audit.json and run it again.
-6. Reply with the channel type, the verdict, the top 3 fixes, the ad-revenue verdict, and the report's location. Keep it short; the report has the detail (tabs: Clients, Monetization, Growth).
+6. Reply with the channel type, the verdict, the top 3 fixes, the ad-revenue verdict, and that the report is open in their browser (all past reports: **list audits**). Keep it short; the report has the detail (tabs: Clients, Monetization, Growth).
 
 ### "add owner info" (the owner's answers and YouTube Studio numbers)
 Most audits are of someone else's channel, so the report leaves out checks that need the owner's information. This command adds it.
@@ -50,7 +50,7 @@ Most audits are of someone else's channel, so the report leaves out checks that 
 5. Run the audit again in this chat (steps 3–5 of "audit @handle" on the same folder, without fetching again), then reply with what changed.
 
 ### "list audits"
-List folders under `audits/` as a table: channel, date, verdict (from each `audit.json`). Offer to open a report.
+Run `python3 kit/scripts/make_report.py --index --open`. It opens **Your channel audits** in the browser: every audit with a link to its report. Then show the same list here as a short table (channel, date, verdict). To open one report, run `open audits/<handle>/<date>/report.html`. Never send the user to report.html files in the file pane: that shows the code, not the report.
 
 ### Questions about an audit ("why did A4 fail?", "what should I fix first?")
 Read the latest `audits/<handle>/<date>/audit.json` (and raw.json if needed). Answer from its evidence. Don't re-run the audit or change audit.json unless the user asks.
