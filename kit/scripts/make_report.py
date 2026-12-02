@@ -438,7 +438,7 @@ def build_index() -> Path:
             continue
         ch = a.get("channel", {})
         cls, _, word = OVERALL.get(a.get("verdict", {}).get("can_bring_clients"), ("", "", "—"))
-        link = (f'<a class="open" href="{e(report.relative_to(audits_dir).as_posix())}">Open report →</a>'
+        link = (f'<a class="open" href="{e(report.relative_to(audits_dir).as_posix())}" target="_blank" rel="noopener">Open report →</a>'
                 if report.exists() else '<span class="old">No report yet</span>')
         old = "" if is_v2(a) else ' <span class="old">(older kit: run again for all tabs)</span>'
         rows.append(f"""<tr>
