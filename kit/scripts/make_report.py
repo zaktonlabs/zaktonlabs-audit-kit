@@ -275,11 +275,15 @@ def build(folder: Path) -> Path:
   <div class="meters">{meters}</div>
   <div class="g1-note">{e(g['G1']['evidence'])}<br><br>{e(rule)}{'' if 'monetized' in g['G1']['evidence'] else "Qualifying is not the same as being monetized: YouTube doesn't publish that."}</div>
 </div></section>""")
+        def names_cell(c):
+            names = [n for n in c.get("names") or [] if str(n).strip()][:8]
+            return "".join(f'<span class="who">{e(n)}</span>' for n in names) or '<span class="muted">—</span>'
         rows = "".join(f'<tr><td class="name">{e(g[i]["name"])}</td><td>{badge(g[i]["status"], STATUS_STYLE)}</td>'
+                       f'<td class="names">{names_cell(g[i])}</td>'
                        f'<td class="ev">{e(g[i]["evidence"])}</td></tr>' for i in G_IDS[1:] if i in g)
         money.append(f"""
 <section><h2>How it earns now</h2>
-<div class="card scroll"><table class="streams"><thead><tr><th>Income stream</th><th>Status</th><th>Evidence</th></tr></thead>
+<div class="card scroll"><table class="streams"><thead><tr><th>Income stream</th><th>Status</th><th>Who / where</th><th>Evidence</th></tr></thead>
 <tbody>{rows}</tbody></table></div>
 <p class="note">Found from public data only. "Not seen" doesn't mean it isn't there.</p>
 </section>""")

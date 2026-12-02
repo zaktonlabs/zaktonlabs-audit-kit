@@ -31,7 +31,7 @@ audit.json must be valid JSON with exactly this shape:
     "D": {"name": "Retention", "checks": []},
     "E": {"name": "Channel setup", "checks": []},
     "F": {"name": "Sustainability", "checks": []},
-    "G": {"name": "Monetization", "checks": [{"id": "G1", "name": "Ad revenue (eligibility)", "status": "Likely", "evidence": "..."}]}
+    "G": {"name": "Monetization", "checks": [{"id": "G1", "name": "Ad revenue (eligibility)", "status": "Likely", "evidence": "..."}, {"id": "G2", "name": "Sponsorships", "status": "In use", "names": ["Higgsfield", "ElevenLabs"], "evidence": "..."}]}
   },
   "g1_verdict": "Likely qualifies | Getting close | Not yet | Can't tell",
   "monetization_suggestions": [{"idea": "...", "evidence": "...", "first_step": "..."}],
@@ -43,6 +43,8 @@ audit.json must be valid JSON with exactly this shape:
 
 Rules for the file:
 - All 33 checks in order: A1–A9, B1–B6, C1–C3, D1–D3, E1–E4, F1–F2 (each with id, name as in checks.md, verdict, evidence, fix), then G1–G6 (each with id, name, status, evidence; no verdict, no fix).
+- G2–G6 also have `names`: the sponsors, affiliate partners, products, communities, sites or services found, as short names a person would say ("HeyGen", "aifilmmaker.academy", "Skool: RoboNuggets"). For a link, use its site name ("delightfuldesign.eo.page"), never a generic word like "Newsletter". Most-used first, at most 8. Empty list if none.
+- G2–G6 `evidence` is tidy and short: at most 2 sentences. Give the count first ("Named sponsors in 45 descriptions."), then one exact quote with its video title. No URLs or tracking codes (the names column covers them), no long lists of names.
 - `fix` is required for every Weak or Fail in A–F, and an empty string otherwise. If a check's fix is one of the top fixes, write "See top fix N."
 - `channel_type`, `proof` and `verdict.can_bring_clients` follow the "Report verdict" rules at the end of checks.md. `proof` is an empty list if there is none.
 - `monetization_suggestions`: 0 to 3 items, each tied to this channel's own data.
