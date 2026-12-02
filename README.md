@@ -2,7 +2,7 @@
 
 A free YouTube channel audit that answers one question first: **can this channel bring in clients?**
 
-It checks 27 things (client potential first, then discovery, packaging, retention, channel setup and sustainability) and writes a designed report you can read in your browser or save as a PDF. It runs on your own computer with Claude Code.
+It checks 33 things (client potential first, then discovery, packaging, retention, channel setup, sustainability and how the channel makes money) and writes a designed report with three tabs: Clients, Monetization and Growth. You can read it in your browser or save it as a PDF. It runs on your own computer with Claude Code.
 
 ## What you need
 - A Mac (Windows: audits run in the Claude Code chat; the window is Mac-only for now)

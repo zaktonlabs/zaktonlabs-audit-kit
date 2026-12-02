@@ -97,6 +97,10 @@ def describe_tool(name: str, inp: dict) -> str:
             return "Reading the channel's videos and About text"
         if base == "inputs.md":
             return "Reading your extra details"
+        if base == "summary.json":
+            return "Reading the numbers: medians, outliers, links"
+        if base == "offer_page.json":
+            return "Checking the offer page for proof of customers"
         if base == "banner.jpg":
             return "Looking at the banner"
         if base.startswith("thumb_"):
@@ -150,6 +154,17 @@ class AuditRun(threading.Thread):
                 self.emit("note", line)
         if self.details.strip():
             (folder / "inputs.md").write_text(self.details.strip() + "\n", encoding="utf-8")
+
+        # 1b. Summarise (numbers, income signals, offer page). A failure here never stops the audit.
+        self.emit("note", "Working out the numbers and reading the offer page")
+        self.proc = subprocess.Popen([sys.executable, str(SCRIPTS / "summarise.py"), str(folder)],
+                                     cwd=KIT_ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        out, _ = self.proc.communicate()
+        if self.cancelled:
+            raise RuntimeError("Cancelled.")
+        if self.proc.returncode != 0 or not (folder / "summary.json").exists():
+            raise RuntimeError("Couldn't summarise the channel data: " + (out.strip().splitlines() or ["unknown error"])[-1])
+
         # A re-run on the same day starts clean, but keeps the old audit until the new one is good.
         audit, backup = folder / "audit.json", folder / "audit.previous.json"
         if audit.exists():

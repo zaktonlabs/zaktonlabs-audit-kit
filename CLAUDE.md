@@ -27,9 +27,10 @@ Check whether the kit is installed: the file `kit/launcher.py` exists.
 ### "audit @handle" (an audit in this chat, no window)
 1. `python3 kit/scripts/fetch_channel.py @handle` and note the folder from the `Saved:` line.
 2. If the user gave details (offer, ideal client, how they track enquiries, hours per week, transcripts, YouTube Studio numbers), write them to `<folder>/inputs.md`. Don't ask for them if they didn't. Mention once at the end that adding them unlocks more checks.
-3. Read `kit/audit-prompt.md`, replace `{FOLDER}` with the folder, and follow it exactly to write `<folder>/audit.json`.
-4. `python3 kit/scripts/make_report.py <folder> --open`. If it says the audit can't be built, fix audit.json and run it again.
-5. Reply with the verdict, the top 3 fixes, and the report's location. Keep it short; the report has the detail.
+3. `python3 kit/scripts/summarise.py <folder>` (numbers, income signals, offer page).
+4. Read `kit/audit-prompt.md`, replace `{FOLDER}` with the folder, and follow it exactly to write `<folder>/audit.json`.
+5. `python3 kit/scripts/make_report.py <folder> --open`. If it says the audit can't be built, fix audit.json and run it again.
+6. Reply with the channel type, the verdict, the top 3 fixes, the ad-revenue verdict, and the report's location. Keep it short; the report has the detail (tabs: Clients, Monetization, Growth).
 
 ### "list audits"
 List folders under `audits/` as a table: channel, date, verdict (from each `audit.json`). Offer to open a report.
@@ -60,7 +61,7 @@ If `curl` fails, tell the user the download didn't work and to check their inter
 Windows: the window runs on Mac for now. On Windows, offer audits in this chat instead (use `python` if `python3` isn't found).
 
 ## Rules
-- Audits follow `kit/checks.md` only: its 27 checks and its verdicts (Pass, Weak, Fail, Not enough data). Every finding cites the channel's own numbers or words. No generic advice.
+- Audits follow `kit/checks.md` only: its 33 checks, verdicts (Pass, Weak, Fail, Not enough data) and monetization statuses (In use, Likely, Not seen, Can't tell). Every finding cites the channel's own numbers or words. No generic advice.
 - Public data is enough. Never block an audit on optional data.
 - Never read, print or share `.env` or the API key. If the key is missing or wrong, send the user to the window's key screen ("Change API key").
 - Don't edit files in `kit/` unless the user asks for a change to the kit.

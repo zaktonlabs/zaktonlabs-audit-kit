@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Build report.html from an audit folder (audit.json + raw.json + images/).
+"""Build report.html from an audit folder (audit.json + raw.json + summary.json + images/).
 
 Usage:
     python3 kit/scripts/make_report.py audits/<handle>/<date> [--open]
 
-Uses only Python's standard library. The report opens from disk; no server.
+The report has three tabs: Clients, Monetization, Growth. It opens from disk (no server),
+works without internet (images are embedded), and prints all three tabs in order.
+Audits made with kit v0.1 still open; their Monetization tab asks for a re-run.
+Uses only Python's standard library.
 """
 
 import argparse
@@ -26,18 +29,37 @@ VERDICT_STYLE = {
     "Fail": ("b-fail", "✕"),
     "Not enough data": ("b-ned", "?"),
 }
-OVERALL = {
-    "Yes": ("yes", "✓", "Yes"),
+STATUS_STYLE = {  # section G
+    "In use": ("b-pass", "✓"),
+    "Likely": ("b-likely", ""),
+    "Not seen": ("b-ned", "–"),
+    "Can't tell": ("b-ned", "?"),
+}
+G1_STYLE = {
+    "Likely qualifies": ("b-pass", "✓"),
+    "Getting close": ("b-weak", "!"),
+    "Not yet": ("b-ned", "–"),
+    "Can't tell": ("b-ned", "?"),
+}
+OVERALL = {  # css class, icon, label
+    "Yes, already does": ("yes", "✓", "Yes, already does"),
+    "Set up, not proven": ("setup", "◐", "Set up, not proven"),
     "Not yet": ("notyet", "!", "Not yet"),
     "No": ("no", "✕", "No"),
+    "Yes": ("yes", "✓", "Yes"),  # kit v0.1
 }
+CHANNEL_TYPES = ("Client channel", "Audience channel", "Not set up yet")
+CHECK_IDS = [f"A{i}" for i in range(1, 10)] + [f"B{i}" for i in range(1, 7)] + \
+            [f"C{i}" for i in range(1, 4)] + [f"D{i}" for i in range(1, 4)] + \
+            [f"E{i}" for i in range(1, 5)] + ["F1", "F2"]
+G_IDS = [f"G{i}" for i in range(1, 7)]
 
 e = lambda s: html.escape(str(s if s is not None else ""))
 
 
-def badge(verdict: str) -> str:
-    cls, icon = VERDICT_STYLE.get(verdict, ("b-ned", "?"))
-    return f'<span class="badge {cls}"><span class="dot" aria-hidden="true">{icon}</span>{e(verdict)}</span>'
+def badge(label: str, styles=VERDICT_STYLE) -> str:
+    cls, icon = styles.get(label, ("b-ned", "?"))
+    return f'<span class="badge {cls}"><span class="dot" aria-hidden="true">{icon}</span>{e(label)}</span>'
 
 
 def fmt_int(n) -> str:
@@ -57,10 +79,11 @@ def embed(path: Path) -> str:
     return "data:image/jpeg;base64," + base64.b64encode(path.read_bytes()).decode("ascii")
 
 
-CHECK_IDS = [f"A{i}" for i in range(1, 10)] + [f"B{i}" for i in range(1, 7)] + \
-            [f"C{i}" for i in range(1, 4)] + [f"D{i}" for i in range(1, 4)] + \
-            [f"E{i}" for i in range(1, 5)] + ["F1", "F2"]
+def is_v2(audit: dict) -> bool:
+    return str(audit.get("kit_version", "0.1")) >= "0.2"
 
+
+# ---------- validation ----------
 
 def validate_audit(path: Path) -> str:
     """Return a plain error message, or '' if audit.json is usable."""
@@ -86,18 +109,82 @@ def validate_audit(path: Path) -> str:
         return "audit.json has unknown verdicts on: " + ", ".join(bad)
     if no_fix:
         return "audit.json has Weak or Fail checks without a fix: " + ", ".join(no_fix)
-    if overall not in OVERALL:
-        return f"audit.json overall verdict must be Yes, Not yet or No (got {overall!r})."
     if not 1 <= len(fixes) <= 3:
         return "audit.json needs 1 to 3 top fixes."
+    if not is_v2(audit):
+        if overall not in ("Yes", "Not yet", "No"):
+            return f"audit.json overall verdict must be Yes, Not yet or No (got {overall!r})."
+        return ""
+
+    allowed = [k for k in OVERALL if k != "Yes"]
+    if overall not in allowed:
+        return "audit.json overall verdict must be one of: " + ", ".join(allowed) + f" (got {overall!r})."
+    if audit.get("channel_type") not in CHANNEL_TYPES:
+        return "audit.json channel_type must be one of: " + ", ".join(CHANNEL_TYPES)
+    if not isinstance(audit.get("proof"), list):
+        return "audit.json proof must be a list (empty if there is none)."
+    if overall == "Yes, already does" and not audit["proof"]:
+        return "audit.json says 'Yes, already does' but lists no proof."
+    try:
+        g = audit["sections"]["G"]["checks"]
+    except (KeyError, TypeError):
+        return "audit.json is missing section G (Monetization)."
+    gmissing = [i for i in G_IDS if i not in [c.get("id") for c in g]]
+    if gmissing:
+        return "audit.json is missing monetization checks: " + ", ".join(gmissing)
+    gbad = [c["id"] for c in g if c.get("status") not in STATUS_STYLE]
+    if gbad:
+        return "audit.json has unknown monetization statuses on: " + ", ".join(gbad)
+    if audit.get("g1_verdict") not in G1_STYLE:
+        return "audit.json g1_verdict must be one of: " + ", ".join(G1_STYLE)
+    if len(audit.get("monetization_suggestions", [])) > 3:
+        return "audit.json has more than 3 monetization suggestions."
     return ""
+
+
+# ---------- report pieces ----------
+
+def check_rows(checks: list) -> str:
+    out = []
+    for c in checks:
+        fx = f'<p class="fx"><b>Fix:</b> {e(c["fix"])}</p>' if c.get("fix") else ""
+        ned = " ned" if c["verdict"] == "Not enough data" else ""
+        out.append(f"""
+  <div class="check{ned}">
+    <div>{badge(c['verdict'])}<div class="id">{e(c['id'])}</div></div>
+    <div><h3>{e(c['name'])}</h3><p class="ev">{e(c['evidence'])}</p>{fx}</div>
+  </div>""")
+    return "".join(out)
+
+
+def section_block(key: str, sec: dict) -> str:
+    return f"""
+<details class="card sec" open>
+  <summary><span>{e(key)} · {e(sec['name'])}</span><span class="small muted">{len(sec['checks'])} checks <span class="chev">›</span></span></summary>
+  {check_rows(sec['checks'])}
+</details>"""
+
+
+def meter(label: str, value, target: int, shown: str, sub: str = "") -> str:
+    met = value is not None and value >= target
+    pct = 0 if value is None else min(value / target * 100, 100)
+    tick = " ✓" if met else ""
+    return f"""
+  <div class="meter{' met' if met else ''}">
+    <div class="row"><b>{e(label)}{tick}</b><span class="val">{e(shown)}</span></div>
+    <div class="track" role="img" aria-label="{e(label)}: {e(shown)}"><div class="fill" style="width:{pct:.1f}%"></div></div>
+    {f'<div class="s">{e(sub)}</div>' if sub else ''}
+  </div>"""
 
 
 def build(folder: Path) -> Path:
     audit = json.loads((folder / "audit.json").read_text(encoding="utf-8"))
     raw = json.loads((folder / "raw.json").read_text(encoding="utf-8"))
+    summary_file = folder / "summary.json"
+    summary = json.loads(summary_file.read_text(encoding="utf-8")) if summary_file.exists() else {}
     ch, videos = raw["channel"], raw["videos"]
     fetched = datetime.fromisoformat(raw["fetched_at"])
+    v2 = is_v2(audit)
 
     longs = [v for v in videos if not v["likely_short"]]
     shorts = [v for v in videos if v["likely_short"]]
@@ -105,89 +192,123 @@ def build(folder: Path) -> Path:
         False: statistics.median([v["views"] for v in longs]) if longs else 0,
         True: statistics.median([v["views"] for v in shorts]) if shorts else 0,
     }
-    all_checks = [c for s in audit["sections"].values() for c in s["checks"]]
-    passed = sum(c["verdict"] == "Pass" for c in all_checks)
+    sections = {k: s for k, s in audit["sections"].items() if k in "ABCDEF"}
+    af_checks = [c for s in sections.values() for c in s["checks"]]
+    passed = sum(c["verdict"] == "Pass" for c in af_checks)
+    head, clients, money, growth = [], [], [], []
 
-    parts = []
-
-    # Header
-    parts.append(f"""
+    # ----- header (above the tabs)
+    used = ", ".join(k.replace("_", " ") for k, v in audit["data_used"].items() if v) or "public"
+    head.append(f"""
 <div class="header">
   <div>
     <div class="eyebrow">ZaktonLabs Channel Audit</div>
     <h1>{e(ch['title'])}</h1>
     <div class="muted"><a href="{e(ch['url'])}">{e(ch['handle'])}</a> · Audited {e(nice_date(audit['audit_date']))}</div>
   </div>
-  <div class="small muted">Data used: {', '.join(k for k, v in audit['data_used'].items() if v) or 'public'}</div>
+  <div class="small muted">Data used: {e(used)}</div>
 </div>""")
     banner = folder / "images" / "banner.jpg"
     if banner.exists():
-        parts.append('<div class="banner" role="img" aria-label="Channel banner" style="background-image:url(\'' + embed(banner) + '\')"></div>')
+        head.append('<div class="banner" role="img" aria-label="Channel banner" style="background-image:url(\'' + embed(banner) + '\')"></div>')
 
-    # Verdict
+    # ----- Clients tab
     cls, icon, word = OVERALL.get(audit["verdict"]["can_bring_clients"], OVERALL["No"])
     warn = f'<div class="warning-note">⚠ {e(audit["data_warning"])}</div>' if audit.get("data_warning") else ""
-    parts.append(f"""
+    ctype = f'<div class="type-pill">{e(audit["channel_type"])}</div>' if v2 else ""
+    proof = ""
+    if v2 and audit.get("proof"):
+        items = "".join(f'<li><span class="src">{e(p.get("source"))}:</span> {e(p.get("evidence"))}</li>' for p in audit["proof"])
+        proof = f'<div class="proof"><b>Proof of paying clients or customers</b><ul>{items}</ul></div>'
+    clients.append(f"""
 <div class="card verdict {cls}">
   <div class="stripe"></div>
   <div class="body">
+    {ctype}
     <div class="q">Can this channel bring in clients?</div>
-    <div class="a"><span class="icon" aria-hidden="true">{icon}</span>{word}</div>
+    <div class="a"><span class="icon" aria-hidden="true">{icon}</span>{e(word)}</div>
     <p class="summary">{e(audit['verdict']['summary'])}</p>
+    {proof}
     {warn}
   </div>
 </div>""")
-
-    # Stat tiles
     subs = ch.get("subscribers")
-    parts.append(f"""
+    clients.append(f"""
 <div class="tiles">
   <div class="card tile"><div class="k">Subscribers</div><div class="v">{fmt_int(subs)}</div><div class="s">public count</div></div>
   <div class="card tile"><div class="k">Videos checked</div><div class="v">{len(videos)}</div><div class="s">{len(longs)} long · {len(shorts)} Shorts</div></div>
   <div class="card tile"><div class="k">Typical long video</div><div class="v">{fmt_int(round(med[False]))}</div><div class="s">median views</div></div>
-  <div class="card tile"><div class="k">Checks passed</div><div class="v">{passed} / {len(all_checks)}</div><div class="s">{len(audit.get('not_enough_data', []))} need more data</div></div>
+  <div class="card tile"><div class="k">Checks passed</div><div class="v">{passed} / {len(af_checks)}</div><div class="s">{len(audit.get('not_enough_data', []))} need more data</div></div>
 </div>""")
-
-    # Top fixes
     fixes = "".join(f"""
   <div class="card fix">
     <div class="n">{i}</div>
-    <div><div class="tag">{e(f['check'])} · {e(next((c['name'] for c in all_checks if c['id'] == f['check']), ''))}</div><p>{e(f['fix'])}</p></div>
+    <div><div class="tag">{e(f['check'])} · {e(next((c['name'] for c in af_checks if c['id'] == f['check']), ''))}</div><p>{e(f['fix'])}</p></div>
   </div>""" for i, f in enumerate(audit["top_fixes"], 1))
-    parts.append(f'<section><h2>Fix these first</h2><div class="fixes">{fixes}</div></section>')
+    clients.append(f'<section><h2>Fix these first</h2><div class="fixes">{fixes}</div></section>')
+    if "A" in sections:
+        clients.append(f'<section><h2>Client checks, with evidence</h2>{section_block("A", sections["A"])}</section>')
 
-    # Scorecard
+    # ----- Monetization tab
+    if v2:
+        g = {c["id"]: c for c in audit["sections"]["G"]["checks"]}
+        g1n = summary.get("g1", {})
+        wh = g1n.get("watch_hours_estimate", {})
+        th = g1n.get("thresholds") or {"subscribers": 1000, "watch_hours_12m": 4000, "shorts_views_90d": 10_000_000}
+        subs_shown = "hidden" if g1n.get("subscribers_hidden") else f"{fmt_int(subs)} / {fmt_int(th['subscribers'])}"
+        meters = meter("Subscribers", subs, th["subscribers"], subs_shown)
+        if wh:
+            meters += meter("Watch hours, last 12 months (estimate)", wh.get("low"), th["watch_hours_12m"],
+                            f"about {fmt_int(wh.get('mid'))} / {fmt_int(th['watch_hours_12m'])}",
+                            f"Range {fmt_int(wh.get('low'))}–{fmt_int(wh.get('high'))}, from views × length × share watched. "
+                            "Long videos published in the last 12 months only.")
+            meters += meter("or Shorts views, last 90 days", g1n.get("shorts_views_last_90_days_min"), th["shorts_views_90d"],
+                            f"at least {fmt_int(g1n.get('shorts_views_last_90_days_min'))} / {fmt_int(th['shorts_views_90d'])}",
+                            "A minimum: only the Shorts fetched for this audit count.")
+        rule = (f"YouTube asks new channels for {fmt_int(th['subscribers'])} subscribers and either "
+                f"{fmt_int(th['watch_hours_12m'])} watch hours in 12 months or {fmt_int(th['shorts_views_90d'])} Shorts views in 90 days. "
+                + (th.get("note", "") + " " if th.get("note") else ""))
+        money.append(f"""
+<section><h2>Ad revenue</h2>
+<div class="card">
+  <div class="g1-head"><h3>Does this channel qualify for YouTube ad revenue?</h3>{badge(audit['g1_verdict'], G1_STYLE)}</div>
+  <div class="meters">{meters}</div>
+  <div class="g1-note">{e(g['G1']['evidence'])}<br><br>{e(rule)}Qualifying is not the same as being monetized: YouTube doesn't publish that.</div>
+</div></section>""")
+        rows = "".join(f'<tr><td class="name">{e(g[i]["name"])}</td><td>{badge(g[i]["status"], STATUS_STYLE)}</td>'
+                       f'<td class="ev">{e(g[i]["evidence"])}</td></tr>' for i in G_IDS[1:] if i in g)
+        money.append(f"""
+<section><h2>How it earns now</h2>
+<div class="card scroll"><table class="streams"><thead><tr><th>Income stream</th><th>Status</th><th>Evidence</th></tr></thead>
+<tbody>{rows}</tbody></table></div>
+<p class="note">Found from public data only. "Not seen" doesn't mean it isn't there.</p>
+</section>""")
+        ideas = audit.get("monetization_suggestions", [])
+        if ideas:
+            cards = "".join(f"""
+  <div class="card idea">
+    <h3>{e(s.get('idea'))}</h3>
+    <p class="why">{e(s.get('evidence'))}</p>
+    <p class="step"><b>First step:</b> {e(s.get('first_step'))}</p>
+  </div>""" for s in ideas)
+            money.append(f'<section><h2>How it could earn more</h2><div class="fixes">{cards}</div></section>')
+    else:
+        money.append('<section><div class="card unlock"><h2>Not in this audit</h2><p class="muted" style="margin:0">'
+                     'This audit was made with kit v0.1, before monetization checks existed. Run the audit again to fill this tab.</p></div></section>')
+
+    # ----- Growth tab
     rows = []
-    for key, sec in audit["sections"].items():
+    for key, sec in sections.items():
         counts = {k: sum(c["verdict"] == k for c in sec["checks"]) for k in VERDICT_STYLE}
         cells = "".join(f'<td class="num{" zero" if counts[k] == 0 else ""}">{counts[k]}</td>' for k in VERDICT_STYLE)
         rows.append(f'<tr><td class="sec"><span>{e(key)}</span>{e(sec["name"])}</td>{cells}</tr>')
     heads = "".join(f"<th>{badge(k)}</th>" for k in VERDICT_STYLE)
-    parts.append(f"""
+    growth.append(f"""
 <section><h2>Scorecard</h2>
 <div class="card scroll"><table class="score"><thead><tr><th>Section</th>{heads}</tr></thead><tbody>{''.join(rows)}</tbody></table></div>
 </section>""")
-
-    # Checks by section
-    secs = []
-    for key, sec in audit["sections"].items():
-        checks = []
-        for c in sec["checks"]:
-            fx = f'<p class="fx"><b>Fix:</b> {e(c["fix"])}</p>' if c.get("fix") else ""
-            ned = " ned" if c["verdict"] == "Not enough data" else ""
-            checks.append(f"""
-  <div class="check{ned}">
-    <div>{badge(c['verdict'])}<div class="id">{e(c['id'])}</div></div>
-    <div><h3>{e(c['name'])}</h3><p class="ev">{e(c['evidence'])}</p>{fx}</div>
-  </div>""")
-        secs.append(f"""
-<details class="card sec" open>
-  <summary><span>{e(key)} · {e(sec['name'])}</span><span class="small muted">{len(sec['checks'])} checks <span class="chev">›</span></span></summary>
-  {''.join(checks)}
-</details>""")
-    parts.append(f'<section><h2>Every check, with evidence</h2>{"".join(secs)}</section>')
-
-    # Videos
+    growth.append('<section><h2>Every growth check, with evidence</h2>' +
+                  "".join(section_block(k, s) for k, s in sections.items() if k != "A") + "</section>")
     vmax = max([v["views"] for v in videos] or [1]) or 1
     vrows = []
     for v in videos:
@@ -199,37 +320,42 @@ def build(folder: Path) -> Path:
         pills = f'<span class="pill">{"Short" if v["likely_short"] else "Long"}</span>'
         if is_out:
             pills += '<span class="pill out">Outlier</span>'
-        pills = f'<div class="pills">{pills}</div>'
         vrows.append(f"""
 <tr>
   <td><a href="{e(v['url'])}"><img src="{e(src)}" alt="" loading="lazy"></a></td>
   <td><a class="t" href="{e(v['url'])}">{e(v['title'])}</a><div class="small muted">{e(nice_date(v['published_at']))}</div></td>
-  <td>{pills}</td>
+  <td><div class="pills">{pills}</div></td>
   <td><div class="viewbar" title="{v['views']:,} views"><div class="track"><div class="fill" style="width:{pct:.1f}%"></div></div><span class="val">{v['views']:,}</span></div></td>
   <td class="num">{v['views'] / age:.1f}</td>
 </tr>""")
-    parts.append(f"""
+    if vrows:
+        growth.append(f"""
 <section><h2>Videos</h2>
 <p class="small muted">Outlier = at least 3× the median views of the same type (long median {fmt_int(round(med[False]))}, Shorts median {fmt_int(round(med[True]))}).</p>
 <div class="card scroll"><table class="vtable">
 <thead><tr><th></th><th>Video</th><th>Type</th><th>Views</th><th class="num">Views / day</th></tr></thead>
 <tbody>{''.join(vrows)}</tbody></table></div>
 </section>""")
-
-    # Unlock
     if audit.get("unlock_notes"):
-        parts.append(f"""
+        growth.append(f"""
 <section><div class="card unlock"><h2>Unlock {len(audit.get('not_enough_data', []))} more checks</h2>
 <p class="muted" style="margin:0">{e(audit['unlock_notes'])}</p></div></section>""")
 
-    parts.append(f"""
+    # ----- assemble
+    tabs = [("clients", "Clients", clients), ("monetization", "Monetization", money), ("growth", "Growth", growth)]
+    bar = "".join(f'<button class="tab" role="tab" type="button" id="t-{k}" data-tab="{k}" aria-controls="p-{k}">{label}</button>'
+                  for k, label, _ in tabs)
+    panels = "".join(f'<div class="panel" role="tabpanel" id="p-{k}" aria-labelledby="t-{k}">'
+                     f'<h2 class="panel-title">{label}</h2>{"".join(body)}</div>' for k, label, body in tabs)
+    footer = f"""
 <footer>
   <span>Suggested re-audit: {e(nice_date(audit.get('reaudit_date', '')))}</span>
   <span>ZaktonLabs Channel Audit Kit v{e(audit.get('kit_version', ''))} · Public data from YouTube Data API, fetched {e(nice_date(raw['fetched_at']))}</span>
-</footer>""")
+</footer>"""
+    body = "\n".join(head) + f'<div class="tabs" role="tablist" aria-label="Report sections">{bar}</div>' + panels + footer
 
     page = TEMPLATE.read_text(encoding="utf-8")
-    page = page.replace("{{TITLE}}", e(f"{ch['title']} · Channel Audit")).replace("{{BODY}}", "\n".join(parts))
+    page = page.replace("{{TITLE}}", e(f"{ch['title']} · Channel Audit")).replace("{{BODY}}", body)
     out = folder / "report.html"
     out.write_text(page, encoding="utf-8")
     return out
@@ -243,13 +369,14 @@ def main() -> None:
     folder = Path(args.folder)
     if not folder.is_absolute():
         folder = KIT_ROOT / folder
+    folder = folder.resolve()
     if not (folder / "raw.json").exists():
         sys.exit(f"Missing raw.json in {folder}")
     problem = validate_audit(folder / "audit.json")
     if problem:
         sys.exit(f"Can't build the report: {problem}")
     out = build(folder)
-    print(f"Saved: {out.relative_to(KIT_ROOT)}")
+    print(f"Saved: {out.relative_to(KIT_ROOT) if out.is_relative_to(KIT_ROOT) else out}")
     if args.open:
         webbrowser.open(out.as_uri())
 
