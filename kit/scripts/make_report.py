@@ -273,7 +273,7 @@ def build(folder: Path) -> Path:
 <div class="card">
   <div class="g1-head"><h3>Does this channel qualify for YouTube ad revenue?</h3>{badge(audit['g1_verdict'], G1_STYLE)}</div>
   <div class="meters">{meters}</div>
-  <div class="g1-note">{e(g['G1']['evidence'])}<br><br>{e(rule)}Qualifying is not the same as being monetized: YouTube doesn't publish that.</div>
+  <div class="g1-note">{e(g['G1']['evidence'])}<br><br>{e(rule)}{'' if 'monetized' in g['G1']['evidence'] else "Qualifying is not the same as being monetized: YouTube doesn't publish that."}</div>
 </div></section>""")
         rows = "".join(f'<tr><td class="name">{e(g[i]["name"])}</td><td>{badge(g[i]["status"], STATUS_STYLE)}</td>'
                        f'<td class="ev">{e(g[i]["evidence"])}</td></tr>' for i in G_IDS[1:] if i in g)

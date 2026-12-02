@@ -39,8 +39,8 @@ Where a check needs optional data that isn't supplied, the verdict is **Not enou
 
 **A1 Offer exists.** Is there a paid service, product or community the channel leads to?
 - Pass: offer named in inputs.md, or clearly stated in About, descriptions or the offer page (service, booking, product, course, paid community, pricing page).
-- Weak: hinted ("work with me", "for inquiries") without saying what it is.
-- Fail: no offer anywhere.
+- Weak: hints at paid work for viewers without saying what it is ("work with me", "hire me", "my services", "book a call").
+- Fail: no offer anywhere. A bare contact or "for inquiries" email is **not** an offer: it usually means sponsors or press. Mark A1 Fail and note the email under G2.
 
 **A2 Specific buyer.** Does the channel say who it's for and what problem it solves?
 - Pass: About names a buyer type and a problem ("for finance managers who …").
@@ -169,7 +169,7 @@ Status for each: **In use** (clear evidence), **Likely** (signs, not proof), **N
 ## Report verdict (top of report)
 
 **Channel type** (`channel_type`):
-- **Client channel:** A1 Pass or Weak (any paid offer, or a hint of one).
+- **Client channel:** A1 Pass or Weak (a paid offer to viewers, or a hint of paid work for them).
 - **Audience channel:** A1 Fail, but G1 or G2 is In use or Likely (earns from ads or sponsors).
 - **Not set up yet:** A1 Fail, and no income signs.
 
