@@ -61,8 +61,7 @@ def main() -> None:
 
     claude = find_claude()
     if not claude:
-        print("MISSING  Claude Code command. Install it: https://docs.claude.com/en/docs/claude-code/setup")
-        ready = False
+        print("OK       No claude terminal command (not needed): audits are judged in the chat")
     else:
         signed = claude_signed_in(claude)
         if signed is True:

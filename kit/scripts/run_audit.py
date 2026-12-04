@@ -4,6 +4,7 @@
 Usage:
     python3 kit/scripts/run_audit.py @handle [--details-file notes.md]
     python3 kit/scripts/run_audit.py --folder audits/<handle>/<date>     (judge again, no new fetch)
+    python3 kit/scripts/run_audit.py --report audits/<handle>/<date>     (step 4 only, after the chat judged)
 
 Steps (each prints a line starting with its number):
   1/4  fetch public data          (fetch_channel.py)
@@ -11,7 +12,10 @@ Steps (each prints a line starting with its number):
   3/4  judge the 33 checks        (a separate, headless Claude Code run; keeps the chat short)
   4/4  build report.html, update the list of audits and open the report
 
-Uses only Python's standard library. Needs Claude Code installed and signed in.
+Without the `claude` terminal command (or with --no-judge), it stops after step 2 and prints
+"JUDGE <folder>": the chat then judges from kit/audit-prompt.md and finishes with --report.
+
+Uses only Python's standard library.
 """
 
 import argparse
@@ -77,8 +81,6 @@ def run_step(cmd: list, what: str) -> str:
 
 def judge(folder: Path) -> None:
     claude = find_claude()
-    if not claude:
-        sys.exit("Claude Code can't be found. Install it: https://docs.claude.com/en/docs/claude-code/setup")
     rel = folder.relative_to(KIT_ROOT).as_posix()
     prompt = PROMPT_FILE.read_text(encoding="utf-8").replace("{FOLDER}", rel)
     cmd = [claude, "-p", prompt, "--output-format", "stream-json", "--verbose",
@@ -120,15 +122,53 @@ def judge(folder: Path) -> None:
         sys.exit(problem)
 
 
+def hand_to_chat(folder: Path) -> None:
+    """No headless judging: set the old audit aside and tell the chat to judge."""
+    audit, backup = folder / "audit.json", folder / "audit.previous.json"
+    if audit.exists():
+        # never let an unusable audit.json replace a good backup from an earlier, unfinished run
+        if backup.exists() and make_report.validate_audit(audit):
+            audit.unlink()
+        else:
+            audit.replace(backup)
+    rel = folder.relative_to(KIT_ROOT).as_posix()
+    say("3/4 Judging happens in this chat (no headless Claude Code run)")
+    say(f"     Follow kit/audit-prompt.md, with {{FOLDER}} = {rel}")
+    say(f"JUDGE {rel}")
+
+
+def report(folder: Path, open_it: bool) -> None:
+    say("4/4 Building the report ...")
+    out = make_report.build(folder)
+    make_report.build_index()
+    say(f"Saved: {out.relative_to(KIT_ROOT)}")
+    if open_it:
+        webbrowser.open(out.as_uri())
+    say("DONE")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run one full channel audit.")
     parser.add_argument("channel", nargs="?", help="@handle or channel URL")
     parser.add_argument("--folder", help="audits/<handle>/<date>: judge this audit again, without fetching")
     parser.add_argument("--details-file", help="a text file with the owner's answers; saved as inputs.md")
+    parser.add_argument("--report", help="audits/<handle>/<date>: check audit.json and build the report")
+    parser.add_argument("--no-judge", action="store_true", help="stop before judging; the chat judges")
     parser.add_argument("--no-open", action="store_true", help="don't open the report when done")
     args = parser.parse_args()
-    if bool(args.channel) == bool(args.folder):
-        sys.exit("Give either a channel (@handle) or --folder audits/<handle>/<date>.")
+    if sum(map(bool, (args.channel, args.folder, args.report))) != 1:
+        sys.exit("Give one of: a channel (@handle), --folder audits/<handle>/<date>, or --report <the same>.")
+
+    if args.report:
+        folder = (KIT_ROOT / args.report).resolve()
+        if not (folder / "raw.json").exists():
+            sys.exit(f"No raw.json in {args.report}.")
+        problem = make_report.validate_audit(folder / "audit.json")
+        if problem:
+            sys.exit(problem)
+        (folder / "audit.previous.json").unlink(missing_ok=True)
+        report(folder, not args.no_open)
+        return
 
     if args.folder:
         folder = (KIT_ROOT / args.folder).resolve()
@@ -158,6 +198,10 @@ def main() -> None:
     say("2/4 Working out the numbers and reading the offer page ...")
     run_step([sys.executable, str(SCRIPTS / "summarise.py"), str(folder)], "Working out the numbers")
 
+    if args.no_judge or not find_claude():
+        hand_to_chat(folder)
+        return
+
     say("3/4 Judging the checks (2 to 3 minutes) ...")
     audit, backup = folder / "audit.json", folder / "audit.previous.json"
     if audit.exists():  # a re-run keeps the old audit until the new one is good
@@ -171,13 +215,7 @@ def main() -> None:
     if backup.exists():
         backup.unlink()
 
-    say("4/4 Building the report ...")
-    out = make_report.build(folder)
-    make_report.build_index()
-    say(f"Saved: {out.relative_to(KIT_ROOT)}")
-    if not args.no_open:
-        webbrowser.open(out.as_uri())
-    say("DONE")
+    report(folder, not args.no_open)
 
 
 if __name__ == "__main__":
